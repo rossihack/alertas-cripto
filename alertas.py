@@ -12,7 +12,7 @@ def bajar(url, datos=None):
 
 
 def cierres(par):
-    d = json.loads(bajar(f"https://api.kraken.com/0/public/OHLC?pair={par}&interval=240"))
+    d = json.loads(bajar(f"https://api.kraken.com/0/public/OHLC?pair={par}&interval=60"))
     if d["error"]:
         raise RuntimeError(d["error"])
     velas = next(v for k, v in d["result"].items() if k != "last")
