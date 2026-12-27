@@ -1,6 +1,6 @@
 import json, os, urllib.parse, urllib.request
 
-MONEDAS = {"ETH": "ETHEUR", "XRP": "XRPEUR", "PEPE": "PEPEEUR", "Cardano": "ADAEUR"}
+MONEDAS = {"ETH": "ETHEUR", "XRP": "XRPEUR", "PEPE": "PEPEEUR", "Cardano": "ADAEUR", "Bitcoin": "XBTEUR", "Solana": "SOLEUR", "Dogecoin": "XDGEUR", "Chainlink": "LINKEUR", "Avalanche": "AVAXEUR", "Sui": "SUIEUR"}
 INTERVALO, DINERO, COMISION = 60, 100, 0.004
 
 
