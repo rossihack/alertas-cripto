@@ -1,8 +1,9 @@
 name: Alertas cripto
 on:
-  schedule:
-    - cron: "23 * * * *"
   workflow_dispatch:
+    inputs:
+      auto:
+        default: "false"
 permissions:
   contents: write
 jobs:
@@ -11,7 +12,7 @@ jobs:
     env:
       TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
       CHAT_ID: ${{ secrets.CHAT_ID }}
-      PRUEBA: ${{ github.event_name == 'workflow_dispatch' }}
+      PRUEBA: ${{ inputs.auto != 'true' }}
     steps:
       - uses: actions/checkout@v4
       - run: python3 alertas.py
