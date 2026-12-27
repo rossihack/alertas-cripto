@@ -23,7 +23,7 @@ def titulares(busqueda):
     try:
         q = urllib.parse.quote(busqueda + " when:1d")
         xml = bajar(f"https://news.google.com/rss/search?q={q}&hl=es&gl=ES&ceid=ES:es")
-                return [t for i in ET.fromstring(xml).iter("item") if "Tipo de cambio" not in (t := i.findtext("title"))][:2]
+        return [t for i in ET.fromstring(xml).iter("item") if "Tipo de cambio" not in (t := i.findtext("title"))][:2]
     except Exception:
         return []
 
