@@ -7,7 +7,7 @@ INTERVALO, DINERO, COMISION = 60, 100, 0.004
 def cierres(par):
     url = f"https://api.kraken.com/0/public/OHLC?pair={par}&interval={INTERVALO}"
     with urllib.request.urlopen(url, timeout=30) as r:
-        d = json.load(r)
+         d = json.load(r)
     if d["error"]:
         raise RuntimeError(d["error"])
     velas = next(v for k, v in d["result"].items() if k != "last")
