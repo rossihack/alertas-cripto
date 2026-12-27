@@ -7,7 +7,7 @@ MONEDAS = {"ETH": ("ETHEUR", "Ethereum"), "XRP": ("XRPEUR", "XRP Ripple"),
            "Dogecoin": ("XDGEUR", "Dogecoin"), "Chainlink": ("LINKEUR", "Chainlink LINK"),
            "Avalanche": ("AVAXEUR", "Avalanche AVAX"), "Sui": ("SUIEUR", "Sui crypto")}
 
-
+FUENTES = ("diariobitcoin", "tradingview", "cointelegraph", "coindesk", "beincrypto", "criptonoticias")
 def bajar(url, datos=None):
     pet = urllib.request.Request(url, datos, {"User-Agent": "alertas"})
     with urllib.request.urlopen(pet, timeout=30) as r:
@@ -26,7 +26,7 @@ def titulares(busqueda):
     try:
         q = urllib.parse.quote(busqueda + " when:1d")
         xml = bajar(f"https://news.google.com/rss/search?q={q}&hl=es&gl=ES&ceid=ES:es")
-        return [t for i in ET.fromstring(xml).iter("item") if "Tipo de cambio" not in (t := i.findtext("title"))][:1]
+        return [t for i in ET.fromstring(xml).iter("item") if any(f in i.findtext("source", "").lower() for f in FUENTES) and "Tipo de cambio" not in (t := i.findtext("title"))][:1]
     except Exception:
         return []
 
