@@ -2,7 +2,10 @@ import json, os, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 
 MONEDAS = {"ETH": ("ETHEUR", "Ethereum"), "XRP": ("XRPEUR", "XRP Ripple"),
-           "PEPE": ("PEPEEUR", "PEPE coin"), "Cardano": ("ADAEUR", "Cardano ADA")}
+           "PEPE": ("PEPEEUR", "PEPE coin"), "Cardano": ("ADAEUR", "Cardano ADA"),
+           "Bitcoin": ("XBTEUR", "Bitcoin"), "Solana": ("SOLEUR", "Solana crypto"),
+           "Dogecoin": ("XDGEUR", "Dogecoin"), "Chainlink": ("LINKEUR", "Chainlink LINK"),
+           "Avalanche": ("AVAXEUR", "Avalanche AVAX"), "Sui": ("SUIEUR", "Sui crypto")}
 
 
 def bajar(url, datos=None):
@@ -23,7 +26,7 @@ def titulares(busqueda):
     try:
         q = urllib.parse.quote(busqueda + " when:1d")
         xml = bajar(f"https://news.google.com/rss/search?q={q}&hl=es&gl=ES&ceid=ES:es")
-        return [t for i in ET.fromstring(xml).iter("item") if "Tipo de cambio" not in (t := i.findtext("title"))][:2]
+        return [t for i in ET.fromstring(xml).iter("item") if "Tipo de cambio" not in (t := i.findtext("title"))][:1]
     except Exception:
         return []
 
