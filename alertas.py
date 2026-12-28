@@ -73,7 +73,8 @@ for nombre, (par, busqueda) in MONEDAS.items():
             avisos.append(texto + "".join("\n📰 " + t for t in titulares(busqueda)))
     except Exception as e:
         fallos.append(f"{nombre}: {e}")
-
+if not avisos and not fallos:
+    avisos.append("😴 Sin novedades")
 if avisos:
     cuerpo = urllib.parse.urlencode({"chat_id": os.environ["CHAT_ID"], "text": "\n\n".join(avisos)[:4000]})
     bajar(f"https://api.telegram.org/bot{os.environ['TELEGRAM_TOKEN']}/sendMessage", cuerpo.encode())
