@@ -25,6 +25,8 @@ button{margin-top:24px;width:100%;padding:14px;border:0;border-radius:12px;backg
 <h1>Balance del simulador</h1>
 <div id="balance">…</div>
 <p id="estado">Cargando</p>
+<h2>Dinero</h2>
+<ul id="dinero"></ul>
 <h2>Compradas ahora</h2>
 <ul id="abiertas"></ul>
 <h2>Movimientos</h2>
@@ -37,6 +39,7 @@ const DATOS = "https://raw.githubusercontent.com/rossihack/alertas-cripto/main/s
 const COMISION = 0.004, DINERO = 100;
 const $ = id => document.getElementById(id);
 const euros = n => (n > 0 ? "+" : "") + n.toFixed(2).replace(".", ",") + " €";
+const importe = n => n.toFixed(2).replace(".", ",") + " €";
 const precio = p => p.toLocaleString("es-ES", {maximumSignificantDigits: 5}) + " €";
 const color = n => n > 0 ? "sube" : n < 0 ? "baja" : "";
 
@@ -58,17 +61,19 @@ async function cargar() {
     const r = await fetch(DATOS + "?t=" + Date.now(), {cache: "no-store"});
     if (!r.ok) throw 0;
     const datos = await r.json();
-    ["abiertas", "historial", "monedas"].forEach(id => $(id).textContent = "");
-    let total = 0, sinPrecio = false;
+    ["dinero", "abiertas", "historial", "monedas"].forEach(id => $(id).textContent = "");
+    let total = 0, sinPrecio = false, invertido = 0, valor = 0;
     for (const [nombre, m] of Object.entries(datos)) {
       if (nombre.startsWith("_")) continue;
       total += m.resultado;
       fila("monedas", nombre, "", euros(m.resultado), color(m.resultado));
       if (!m.unidades) continue;
+      invertido += DINERO;
       const entrada = DINERO * (1 - COMISION) / m.unidades;
       if (m.precio) {
         const g = m.unidades * m.precio * (1 - COMISION) - DINERO;
         total += g;
+        valor += DINERO + g;
         fila("abiertas", nombre, "Comprada a " + precio(entrada), euros(g), color(g));
       } else {
         sinPrecio = true;
@@ -80,8 +85,14 @@ async function cargar() {
       const fecha = new Date(h.t * 1000).toLocaleString("es-ES", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
       const venta = h.tipo === "venta";
       fila("historial", (venta ? "Venta de " : "Compra de ") + h.moneda, fecha + ", a " + precio(h.precio),
-        venta ? euros(h.ganancia) : DINERO + " €", venta ? color(h.ganancia) : "");
+        venta ? "Retira " + importe(DINERO + h.ganancia) : "Invierte " + importe(DINERO), venta ? color(h.ganancia) : "");
     }
+    const compras = movs.filter(h => h.tipo === "compra").length;
+    const retirado = movs.reduce((t, h) => h.tipo === "venta" ? t + DINERO + h.ganancia : t, 0);
+    fila("dinero", "Invertido ahora", "En monedas sin vender", importe(invertido));
+    fila("dinero", "Si vendieras ahora", "Con comisiones", sinPrecio ? "Sin precio aún" : importe(valor));
+    fila("dinero", "Total invertido", "Desde que se guarda el historial", importe(compras * DINERO));
+    fila("dinero", "Total retirado", "Desde que se guarda el historial", importe(retirado));
     if (!$("abiertas").children.length) fila("abiertas", "Ninguna", "El bot no tiene nada comprado", "");
     if (!movs.length) fila("historial", "Todavía no hay movimientos", "Aparecerán con la próxima compra o venta", "");
     $("balance").textContent = euros(total);
