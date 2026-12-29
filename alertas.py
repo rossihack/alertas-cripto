@@ -1,4 +1,4 @@
-import json, os, time, urllib.parse, urllib.request
+import json, os, re, time, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 
 MONEDAS = {"ETH": ("ETHEUR", "Ethereum"), "XRP": ("XRPEUR", "XRP Ripple"),
@@ -6,6 +6,13 @@ MONEDAS = {"ETH": ("ETHEUR", "Ethereum"), "XRP": ("XRPEUR", "XRP Ripple"),
            "Bitcoin": ("XBTEUR", "Bitcoin"), "Solana": ("SOLEUR", "Solana crypto"),
            "Dogecoin": ("XDGEUR", "Dogecoin"), "Chainlink": ("LINKEUR", "Chainlink LINK"),
            "Avalanche": ("AVAXEUR", "Avalanche AVAX"), "Sui": ("SUIEUR", "Sui crypto")}
+
+# Palabras que debe llevar el titular. (?i:...) ignora mayúsculas; el resto las exige.
+MENCIONES = {"ETH": r"(?i:ethereum|ether)|ETH", "XRP": r"(?i:xrp|ripple)",
+             "PEPE": r"PEPE|Pepe", "Cardano": r"(?i:cardano)|ADA",
+             "Bitcoin": r"(?i:bitcoin)|BTC", "Solana": r"(?i:solana)|SOL",
+             "Dogecoin": r"(?i:dogecoin)|DOGE", "Chainlink": r"(?i:chainlink)|LINK",
+             "Avalanche": r"(?i:avalanche)|AVAX", "Sui": r"SUI|Sui"}
 
 FUENTES = ("diariobitcoin", "tradingview", "cointelegraph", "coindesk", "beincrypto", "criptonoticias")
 
@@ -25,11 +32,21 @@ def velas(par):
     return [(int(x[0]), float(x[4])) for x in v]
 
 
-def titulares(busqueda):
+def menciona(nombre, titular):
+    texto = titular.rsplit(" - ", 1)[0]  # sin el nombre del medio
+    return re.search(rf"\b(?:{MENCIONES[nombre]})\b", texto) is not None
+
+
+def titulares(nombre, busqueda):
     try:
         q = urllib.parse.quote(busqueda + " when:1d")
         xml = bajar(f"https://news.google.com/rss/search?q={q}&hl=es&gl=ES&ceid=ES:es")
-        return [t for i in ET.fromstring(xml).iter("item") if any(f in i.findtext("source", "").lower() for f in FUENTES) and "Tipo de cambio" not in (t := i.findtext("title"))][:1]
+        for i in ET.fromstring(xml).iter("item"):
+            fuente = i.findtext("source", "").lower()
+            t = i.findtext("title", "")
+            if any(f in fuente for f in FUENTES) and "Tipo de cambio" not in t and menciona(nombre, t):
+                return [t]
+        return ["Sin noticias relevantes"]
     except Exception:
         return []
 
@@ -91,7 +108,7 @@ for nombre, (par, busqueda) in MONEDAS.items():
             veredicto = "🟢 COMPRAR" if voto > 0 else "🔴 VENDER" if voto < 0 else "⚪ ESPERAR"
             precio = f"{c[-1]:.10f}".rstrip("0")
             texto = f"{nombre}: {veredicto}\n{precio} € (RSI {rsi(c):.0f}) " + ", ".join(nuevas)
-            avisos.append(texto + "".join("\n📰 " + t for t in titulares(busqueda)))
+            avisos.append(texto + "".join("\n📰 " + t for t in titulares(nombre, busqueda)))
     except Exception as e:
         fallos.append(f"{nombre}: {e}")
 
