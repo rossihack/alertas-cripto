@@ -113,7 +113,7 @@ for nombre, (par, busqueda) in MONEDAS.items():
         fallos.append(f"{nombre}: {e}")
 
 # "Sin novedades" como mucho una vez por hora
-if not avisos and not fallos and ahora_t - estado.get("ultimo", 0) >= 55 * 60:
+if not avisos and not fallos and ahora_t // 3600 > estado.get("ultimo", 0) // 3600:
     avisos.append("😴 Sin novedades")
 if avisos:
     cuerpo = urllib.parse.urlencode({"chat_id": os.environ["CHAT_ID"], "text": "\n\n".join(avisos)[:4000]})
