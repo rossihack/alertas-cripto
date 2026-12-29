@@ -2,16 +2,17 @@ import json, os, urllib.parse, urllib.request
 
 MONEDAS = {"ETH": "ETHEUR", "XRP": "XRPEUR", "PEPE": "PEPEEUR", "Cardano": "ADAEUR", "Bitcoin": "XBTEUR", "Solana": "SOLEUR", "Dogecoin": "XDGEUR", "Chainlink": "LINKEUR", "Avalanche": "AVAXEUR", "Sui": "SUIEUR"}
 INTERVALO, DINERO, COMISION = 60, 100, 0.004
+STOP_LOSS = 0.05
 
 
-def cierres(par):
+def velas(par):
     url = f"https://api.kraken.com/0/public/OHLC?pair={par}&interval={INTERVALO}"
     with urllib.request.urlopen(url, timeout=30) as r:
-         d = json.load(r)
+        d = json.load(r)
     if d["error"]:
         raise RuntimeError(d["error"])
-    velas = next(v for k, v in d["result"].items() if k != "last")
-    return [float(v[4]) for v in velas[:-1]]
+    v = next(v for k, v in d["result"].items() if k != "last")
+    return [(int(x[0]), float(x[4])) for x in v]
 
 
 def rsi(c, n=14):
@@ -28,27 +29,47 @@ def dif(c):
     return sum(c[-20:]) / 20 - sum(c[-50:]) / 50
 
 
+def votar(c):
+    antes, ahora = rsi(c[:-1]), rsi(c)
+    voto = (antes >= 30 > ahora) - (antes <= 70 < ahora)
+    return voto + (dif(c[:-1]) <= 0 < dif(c)) - (dif(c[:-1]) >= 0 > dif(c))
+
+
 try:
     with open("simulador.json") as f:
         estado = json.load(f)
 except FileNotFoundError:
     estado = {}
 
-avisos, total = [], 0
+avisos, fallos, total = [], [], 0
 for nombre, par in MONEDAS.items():
-    c = cierres(par)
-    precio, antes, ahora = c[-1], rsi(c[:-1]), rsi(c)
-    voto = (antes >= 30 > ahora) - (antes <= 70 < ahora)
-    voto += (dif(c[:-1]) <= 0 < dif(c)) - (dif(c[:-1]) >= 0 > dif(c))
     m = estado.setdefault(nombre, {"unidades": 0, "resultado": 0})
-    if voto > 0 and not m["unidades"]:
+    try:
+        v = velas(par)
+    except Exception as e:
+        fallos.append(f"{nombre}: {e}")
+        total += m["resultado"]
+        continue
+    c = [p for _, p in v]
+    precio, hora = c[-1], v[-1][0]
+    # Señal más reciente: la vela en curso o, si no hay, la última cerrada
+    voto, vela = votar(c), hora
+    if not voto:
+        voto, vela = votar(c[:-1]), v[-2][0]
+    nueva = vela > m.get("vela", 0)
+    entrada = DINERO * (1 - COMISION) / m["unidades"] if m["unidades"] else 0
+    stop = bool(m["unidades"]) and precio <= entrada * (1 - STOP_LOSS)
+    if voto > 0 and nueva and not m["unidades"]:
         m["unidades"] = DINERO * (1 - COMISION) / precio
+        m["vela"] = vela
         avisos.append(f"🧪 Compra simulada de {nombre}: {DINERO} €")
-    elif voto < 0 and m["unidades"]:
+    elif m["unidades"] and (stop or (voto < 0 and nueva)):
         cobro = m["unidades"] * precio * (1 - COMISION)
         m["resultado"] += cobro - DINERO
         m["unidades"] = 0
-        avisos.append(f"🧪 Venta simulada de {nombre}: {cobro - DINERO:+.2f} €")
+        m["vela"] = hora
+        motivo = " (stop-loss)" if stop else ""
+        avisos.append(f"🧪 Venta simulada de {nombre}{motivo}: {cobro - DINERO:+.2f} €")
     abierto = m["unidades"] * precio * (1 - COMISION) - DINERO if m["unidades"] else 0
     total += m["resultado"] + abierto
 
@@ -60,3 +81,5 @@ if avisos or os.environ.get("PRUEBA") == "true":
     cuerpo = urllib.parse.urlencode({"chat_id": os.environ["CHAT_ID"], "text": texto})
     url = f"https://api.telegram.org/bot{os.environ['TELEGRAM_TOKEN']}/sendMessage"
     urllib.request.urlopen(url, cuerpo.encode(), timeout=30).close()
+if fallos:
+    raise SystemExit("Fallos: " + "; ".join(fallos))
