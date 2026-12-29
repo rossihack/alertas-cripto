@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mi simulador cripto</title>
+<style>
+:root{color-scheme:light;--fondo:#eef2f6;--caja:#fff;--texto:#14233b;--suave:#5a6980;--sube:#087a55;--baja:#c0324a;--linea:#d5dde8}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--fondo:#101b2d;--caja:#19273e;--texto:#e8eef7;--suave:#9aa9c0;--sube:#48d19d;--baja:#ff7b8d;--linea:#2c3d59}}
+body{margin:0 auto;max-width:520px;padding:20px 16px;background:var(--fondo);color:var(--texto);font:16px/1.4 system-ui,sans-serif}
+h1{font-size:1rem;margin:0;color:var(--suave);font-weight:500}
+#balance{font-size:3.2rem;font-weight:700;margin:4px 0;font-variant-numeric:tabular-nums}
+#estado{color:var(--suave);margin:0 0 20px;font-size:.9rem}
+h2{font-size:1.1rem;margin:24px 0 8px}
+ul{list-style:none;margin:0;padding:0 14px;background:var(--caja);border-radius:12px}
+li{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--linea)}
+li:last-child{border:0}
+small{display:block;color:var(--suave)}
+.der{text-align:right;font-variant-numeric:tabular-nums}
+.sube{color:var(--sube)}.baja{color:var(--baja)}
+button{margin-top:24px;width:100%;padding:14px;border:0;border-radius:12px;background:var(--texto);color:var(--fondo);font:inherit;font-weight:600}
+</style>
+</head>
+<body>
+<h1>Balance del simulador</h1>
+<div id="balance">…</div>
+<p id="estado">Cargando</p>
+<h2>Compradas ahora</h2>
+<ul id="abiertas"></ul>
+<h2>Movimientos</h2>
+<ul id="historial"></ul>
+<h2>Ganado o perdido en ventas</h2>
+<ul id="monedas"></ul>
+<button onclick="cargar()">Actualizar</button>
+<script>
+const DATOS = "https://raw.githubusercontent.com/rossihack/alertas-cripto/main/simulador.json";
+const COMISION = 0.004, DINERO = 100;
+const $ = id => document.getElementById(id);
+const euros = n => (n > 0 ? "+" : "") + n.toFixed(2).replace(".", ",") + " €";
+const precio = p => p.toLocaleString("es-ES", {maximumSignificantDigits: 5}) + " €";
+const color = n => n > 0 ? "sube" : n < 0 ? "baja" : "";
+
+function fila(lista, titulo, detalle, valor, clase) {
+  const li = document.createElement("li");
+  const a = document.createElement("div"), b = document.createElement("div"), s = document.createElement("small");
+  a.textContent = titulo;
+  s.textContent = detalle;
+  a.append(s);
+  b.textContent = valor;
+  b.className = "der " + (clase || "");
+  li.append(a, b);
+  $(lista).append(li);
+}
+
+async function cargar() {
+  $("estado").textContent = "Cargando";
+  try {
+    const r = await fetch(DATOS + "?t=" + Date.now(), {cache: "no-store"});
+    if (!r.ok) throw 0;
+    const datos = await r.json();
+    ["abiertas", "historial", "monedas"].forEach(id => $(id).textContent = "");
+    let total = 0, sinPrecio = false;
+    for (const [nombre, m] of Object.entries(datos)) {
+      if (nombre.startsWith("_")) continue;
+      total += m.resultado;
+      fila("monedas", nombre, "", euros(m.resultado), color(m.resultado));
+      if (!m.unidades) continue;
+      const entrada = DINERO * (1 - COMISION) / m.unidades;
+      if (m.precio) {
+        const g = m.unidades * m.precio * (1 - COMISION) - DINERO;
+        total += g;
+        fila("abiertas", nombre, "Comprada a " + precio(entrada), euros(g), color(g));
+      } else {
+        sinPrecio = true;
+        fila("abiertas", nombre, "Comprada a " + precio(entrada), "Sin precio aún");
+      }
+    }
+    const movs = (datos._historial || []).slice().reverse();
+    for (const h of movs) {
+      const fecha = new Date(h.t * 1000).toLocaleString("es-ES", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
+      const venta = h.tipo === "venta";
+      fila("historial", (venta ? "Venta de " : "Compra de ") + h.moneda, fecha + ", a " + precio(h.precio),
+        venta ? euros(h.ganancia) : DINERO + " €", venta ? color(h.ganancia) : "");
+    }
+    if (!$("abiertas").children.length) fila("abiertas", "Ninguna", "El bot no tiene nada comprado", "");
+    if (!movs.length) fila("historial", "Todavía no hay movimientos", "Aparecerán con la próxima compra o venta", "");
+    $("balance").textContent = euros(total);
+    $("balance").className = color(total);
+    $("estado").textContent = "Dinero simulado. Consultado a las " + new Date().toLocaleTimeString("es-ES", {hour: "2-digit", minute: "2-digit"}) +
+      (sinPrecio ? ". Faltan precios para el balance completo." : "");
+  } catch (e) {
+    $("estado").textContent = "No se han podido leer los datos. Comprueba que simulador.json está en el repositorio y que este es público.";
+  }
+}
+cargar();
+</script>
+</body>
+</html>
