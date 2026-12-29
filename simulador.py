@@ -63,7 +63,7 @@ for nombre, par in MONEDAS.items():
         m["unidades"] = DINERO * (1 - COMISION) / precio
         m["vela"] = vela
         avisos.append(f"🧪 Compra simulada de {nombre}: {DINERO} €")
-                estado.setdefault("_historial", []).append({"t": int(time.time()), "moneda": nombre, "tipo": "compra", "precio": precio})
+        estado.setdefault("_historial", []).append({"t": int(time.time()), "moneda": nombre, "tipo": "compra", "precio": precio})
     elif m["unidades"] and (stop or (voto < 0 and nueva)):
         cobro = m["unidades"] * precio * (1 - COMISION)
         m["resultado"] += cobro - DINERO
@@ -71,7 +71,7 @@ for nombre, par in MONEDAS.items():
         m["vela"] = hora
         motivo = " (stop-loss)" if stop else ""
         avisos.append(f"🧪 Venta simulada de {nombre}{motivo}: {cobro - DINERO:+.2f} €")
-                estado.setdefault("_historial", []).append({"t": int(time.time()), "moneda": nombre, "tipo": "venta", "precio": precio, "ganancia": round(cobro - DINERO, 2)})
+        estado.setdefault("_historial", []).append({"t": int(time.time()), "moneda": nombre, "tipo": "venta", "precio": precio, "ganancia": round(cobro - DINERO, 2)})
     abierto = m["unidades"] * precio * (1 - COMISION) - DINERO if m["unidades"] else 0
     total += m["resultado"] + abierto
     m["precio"] = precio
